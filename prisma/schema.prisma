@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Workspace {
+  id        String        @id @default(cuid())
+  name      String
+  ownerId   String
+  feedback  Feedback[]
+  reports   SavedReport[]
+  createdAt DateTime      @default(now())
+}
+
+model Feedback {
+  id            String            @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customerName  String            @default("Anonymous Customer")
+  channelName   String            @default("Survey")
+  rawText       String
+  sanitizedText String
+  source        FeedbackSource    @default(SURVEY)
+  rating        Int?
+  productTag    String?
+  submittedAt   DateTime          @default(now())
+  status        AnalysisStatus    @default(PENDING)
+  errorMessage  String?
+  analysis      FeedbackAnalysis?
+  createdAt     DateTime          @default(now())
+
+  @@index([workspaceId, submittedAt])
+  @@index([workspaceId, status])
+}
+
+model FeedbackAnalysis {
+  id                String    @id @default(cuid())
+  feedbackId        String    @unique
+  feedback          Feedback  @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  sentiment         Sentiment
+  confidence        Float?
+  primaryEmotion    String
+  topics            String[]
+  complaintSummary  String?
+  positiveHighlight String?
+  suggestedReply    String?
+  analyzedAt        DateTime  @default(now())
+}
+
+model SavedReport {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title            String
+  dateFrom         DateTime
+  dateTo           DateTime
+  executiveSummary String
+  recurringIssues  Json
+  recommendations  Json
+  createdAt        DateTime  @default(now())
+}
+
+enum FeedbackSource {
+  EMAIL
+  CHAT
+  SOCIAL
+  SURVEY
+}
+
+enum AnalysisStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
